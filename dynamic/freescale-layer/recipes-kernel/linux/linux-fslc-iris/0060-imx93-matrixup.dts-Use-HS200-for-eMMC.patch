@@ -1,0 +1,32 @@
+From 8341857b02cf29841310f381689228468d4b290a Mon Sep 17 00:00:00 2001
+From: Ian Dannapel <ian.dannapel@iris-sensing.com>
+Date: Mon, 23 Nov 2026 14:20:50 +0000
+Subject: [PATCH] imx93-matrixup.dts: Use HS200 for eMMC
+
+- HS400 can cause silent corruption and kernel panics
+- HS200 fio throughput and time to the serial login prompt are similar to HS400
+  - Tested on eMMC Macronix M04A11
+
+Signed-off-by: Ian Dannapel <ian.dannapel@iris-sensing.com>
+
+Upstream-Status: Inappropriate [MatrixUP board configuration]
+---
+ arch/arm64/boot/dts/freescale/imx93-matrixup.dts | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/freescale/imx93-matrixup.dts b/arch/arm64/boot/dts/freescale/imx93-matrixup.dts
+index ad079dbb6fb64..1c88f2e260a87 100644
+--- a/arch/arm64/boot/dts/freescale/imx93-matrixup.dts
++++ b/arch/arm64/boot/dts/freescale/imx93-matrixup.dts
+@@ -386,6 +386,8 @@ &usdhc1 {
+ 	pinctrl-2 = <&pinctrl_usdhc1_200mhz>;
+ 	bus-width = <8>;
+ 	non-removable;
++	mmc-hs200-1_8v;
++	no-mmc-hs400;
+ 	status = "okay";
+ };
+ 
+-- 
+2.43.0
+
