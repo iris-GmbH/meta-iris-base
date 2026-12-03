@@ -1,0 +1,110 @@
+From e963bbc4e151e09bb0140ff51c4792e5686edbc5 Mon Sep 17 00:00:00 2001
+From: Michael Glembotzki <Michael.Glembotzki@iris-sensing.com>
+Date: Thu, 3 Dec 2026 13:30:43 +0100
+Subject: [PATCH] Fix truncated JSON in progress WebSocket messages
+
+Null-terminate install info to avoid stale error text from previous
+updates. Size WebSocket buffers for escaped info and the JSON wrapper.
+Add a regression test for install info termination.
+
+Fixes: 4e7c2754d9d9 ("Forward errors during update to progress")
+Signed-off-by: Michael Glembotzki <Michael.Glembotzki@iris-sensing.com>
+---
+ core/stream_interface.c       |  6 +++++-
+ mongoose/mongoose_interface.c |  5 +++--
+ test/test_stream_interface.c  | 31 +++++++++++++++++++++++++++++--
+ 3 files changed, 37 insertions(+), 5 deletions(-)
+
+diff --git a/core/stream_interface.c b/core/stream_interface.c
+index ad45474b..316437f0 100644
+--- a/core/stream_interface.c
++++ b/core/stream_interface.c
+@@ -927,8 +927,12 @@ void get_install_running_mode(char *buf, size_t len)
+  */
+ int get_install_info(char *buf, size_t len)
+ {
++	if (!len)
++		return 0;
++
+ 	len = min(len - 1, strlen(inst.req.info));
+-	strncpy(buf, inst.req.info, len);
++	memcpy(buf, inst.req.info, len);
++	buf[len] = '\0';
+ 
+ 	return len;
+ }
+diff --git a/mongoose/mongoose_interface.c b/mongoose/mongoose_interface.c
+index da6ef26f..a8f0ac2b 100644
+--- a/mongoose/mongoose_interface.c
++++ b/mongoose/mongoose_interface.c
+@@ -604,8 +604,9 @@ static void *broadcast_progress_thread(void __attribute__ ((__unused__)) *data)
+ 
+ 	for (;;) {
+ 		struct progress_msg msg;
+-		char str[512];
+-		char escaped[512];
++		/* Escaping can double the info length; reserve room for the JSON wrapper. */
++		char escaped[2 * sizeof(msg.info)];
++		char str[sizeof(escaped) + 128];
+ 		int ret;
+ 
+ 		if (fd < 0)
+diff --git a/test/test_stream_interface.c b/test/test_stream_interface.c
+index a073351d..f141e71b 100644
+--- a/test/test_stream_interface.c
++++ b/test/test_stream_interface.c
+@@ -32,6 +32,28 @@
+ 
+ #include "swupdate_dict.h"
+ 
++/* A new upload must not retain error text from a previous update. */
++static void test_install_info_terminated(void **state)
++{
++	char buf[] = "previous update error";
++	const char filename[] = "firmware.swu";
++
++	(void)state;
++	strcpy(inst.req.info, filename);
++	assert_int_equal(get_install_info(buf, sizeof(buf)), strlen(filename));
++	assert_string_equal(buf, filename);
++
++	/* Truncation must terminate the string and preserve the next byte. */
++	assert_int_equal(get_install_info(buf, 5), 4);
++	assert_string_equal(buf, "firm");
++	assert_int_equal(buf[5], filename[5]);
++
++	/* A zero-sized buffer must remain untouched. */
++	assert_int_equal(get_install_info(buf, 0), 0);
++	assert_string_equal(buf, "firm");
++	inst.req.info[0] = '\0';
++}
++
+ #if !defined(CONFIG_SIGNED_IMAGES) && !defined(CONFIG_ENCRYPTED_SW_DESCRIPTION)
+ #define TEST_STREAM
+ /* the SWUs in the tests install files with the rawfile handler */
+@@ -575,6 +597,7 @@ static int stream_group_teardown(void **state)
+ int main(void)
+ {
+ 	static const struct CMUnitTest tests[] = {
++		cmocka_unit_test(test_install_info_terminated),
+ #ifdef TEST_SWU
+ 		cmocka_unit_test(test_stream_extract),
+ 		cmocka_unit_test(test_stream_unknown_file),
+@@ -600,8 +623,12 @@ int main(void)
+ 
+ int main(void)
+ {
+-	/* signed or encrypted sw-description are not covered yet */
+-	return 0;
++	/* Archive tests do not cover signed or encrypted sw-description yet. */
++	static const struct CMUnitTest tests[] = {
++		cmocka_unit_test(test_install_info_terminated),
++	};
++
++	return cmocka_run_group_tests(tests, NULL, NULL);
+ }
+ 
+ #endif
+-- 
+2.56.1
+

@@ -16,6 +16,7 @@ SRC_URI:append := " \
 	file://Findswupdate.cmake \
 	file://0001-Apply-iris-Coporate-Design-to-webinterface.patch \
 	file://0002-mongoose_multipart-Allow-raw-binary-uploads.patch \
+	file://0003-Fix-truncated-JSON-in-progress-WebSocket-messages.patch \
 "
 
 SYSTEMD_SRC_URI = " \
