@@ -69,6 +69,7 @@ SRC_URI:append = " \
     file://0058-marec-fpga-Add-soft-reset-pin-and-custom-ioctl.patch \
     file://0059-imx8mp-irma6r2.dts-pwm2-decrease-clock-rate-to-50MHz.patch \
     file://0060-imx93-matrixup.dts-Use-HS200-for-eMMC.patch \
+    file://0061-serial-imx-disable-tx-interrupts-when-stopped-mainline.patch \
 "
 
 # It has no effect to set KERNEL_DEVICETREE in the conf/multiconfig/imx93-evk.conf,
