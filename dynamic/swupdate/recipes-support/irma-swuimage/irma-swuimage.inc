@@ -12,7 +12,7 @@ FITIMAGENAME = "irma-fitimage"
 FILESEXTRAPATHS:prepend := "${@os.path.dirname(d.getVar('FILE'))}/files:"
 
 SRC_URI = " \
-    file://sw-description \
+    file://sw-description;subdir=${PN} \
     file://pre_post_inst.sh \
 "
 
