@@ -12,23 +12,32 @@ exists() {
 }
 
 power_on_selftest() {
-	# Check that all necessary tools are available and running
-	tools="nginx WebInterfaceServer swupdate count_von_count i6ls irma-monitoring"
 	log "[STARTED] power on self test started!"
-	for tool in $tools; do
-		exists "$tool" || return 1
-		retries=5
-		while [ "$retries" -gt 0 ]; do
-			if pgrep -f "(^|/)${tool}($| )" >/dev/null 2>&1; then
-				log "[PASSED] $tool"; break;
-			else
-				log "Retry $((i+=1)) getting pid of $tool"; sleep 1;
+	exists systemctl || return 1
+	for tool in nginx WebInterfaceServer swupdate count_von_count i6ls irma-monitoring; do
+		for attempt in 1 2 3 4 5; do
+			if state=$(systemctl show "$tool.service" -p ActiveState -p SubState \
+				-p ActiveEnterTimestampMonotonic) &&
+				printf '%s\n' "$state" | awk -F= '
+					$1 == "ActiveState" { active = ($2 == "active") }
+					$1 == "SubState" { running = ($2 == "running") }
+					$1 == "ActiveEnterTimestampMonotonic" { started = $2 }
+					END {
+						getline uptime < "/proc/uptime"
+						split(uptime, seconds, " ")
+						now = seconds[1] * 1000000
+						exit !(active && running && started > 0 && now - started >= 2000000)
+					}'; then
+				break
 			fi
-			retries=$((retries-1))
+			if [ "$attempt" -eq 5 ]; then
+				log "[FAILED] $tool is not running stably for at least 2 seconds"
+				return 1
+			fi
+			log "Retry $attempt waiting for $tool to run for at least 2 seconds"
+			sleep 1
 		done
-		if [ "$retries" -eq 0 ]; then
-			log "[FAILED] power on self test"; return 1;
-		fi
+		log "[PASSED] $tool"
 	done
 	log "[PASSED] power on self test"
 	return 0
